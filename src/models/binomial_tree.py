@@ -1,8 +1,12 @@
 import math
 
-from src.models.black_scholes import _intrinsic_value
 from src.utils.validation import validate_bs_inputs
 
+def _intrinsic_value(option_type, S, K):
+    if option_type == "Call":
+        return max(S - K, 0.0)
+    else:
+        return max(K - S, 0.0)
 
 def validate_binomial_inputs(
     option_type, S, K, T, r, sigma,
