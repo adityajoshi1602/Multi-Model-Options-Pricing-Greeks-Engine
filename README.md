@@ -1,6 +1,6 @@
 # Multi-Model Options Pricing & Greeks Engine
 
-A Python quantitative options pricing and risk sensitivity engine paired with a stateless **Streamlit Analysis Lab** (`app.py`) and a **CLI runner** (`main.py`).
+A Python quantitative options pricing and risk sensitivity engine paired with a stateless **Streamlit Analysis Lab** (`app.py`, live at [Multi-Model Options Pricing & Greeks Engine](https://multi-model-options-pricing-greeks-engine.streamlit.app/)) and a **CLI runner** (`main.py`).
 
 The core objective of this repository is the **Python pricing and Greeks engine** in `src/`, which values European and American Call/Put options across analytical, lattice, and stochastic simulation models, computes the **top 5 Greeks** (`Delta`, `Gamma`, `Theta`, `Vega`, `Rho`), and feeds an in-memory Streamlit interface with **no login, no database, and no saved chart images on disk**—refreshing the browser resets everything cleanly.
 
@@ -8,10 +8,10 @@ The core objective of this repository is the **Python pricing and Greeks engine*
 
 ## Core Focus: Pricing & Greeks Engine (`src/`)
 
-* **Black-Scholes-Merton Model (`src/models/black_scholes.py`):** Closed-form European Call and Put valuation supporting continuous dividend yield $q$, spot price $S$, strike $K$, risk-free rate $r$, volatility $\sigma$, and time to expiration $T$, with edge-case handling at $T = 0$ and $\sigma = 0$.
-* **Binomial Lattice Trees (`src/models/binomial_tree.py`):** Recombining discrete-time trees supporting **Cox-Ross-Rubinstein (`crr`)**, **Jarrow-Rudd (`jarrow_rudd`)**, and **Trigeorgis (`trigeorgis`)** parameterizations for both **European** and **American** early-exercise contracts.
-* **Vectorized GBM Monte Carlo (`src/models/monte_carlo.py`):** NumPy-vectorized Geometric Brownian Motion simulation with **antithetic variates**, deterministic seeding, standard error estimation, and 95% confidence intervals.
-* **Top-5 Greeks (`src/greeks/analytical_greeks.py` & `src/greeks/numerical_greeks.py`):** Computes **Delta** ($\Delta$), **Gamma** ($\Gamma$), **Theta** ($\Theta$), **Vega** ($\mathcal{V}$), and **Rho** ($\rho$) analytically via closed-form Black-Scholes derivatives and numerically via binomial trees and Common Random Numbers (CRN) Monte Carlo.
+- **Black-Scholes-Merton Model (`src/models/black_scholes.py`):** Closed-form European Call and Put valuation supporting continuous dividend yield $q$, spot price $S$, strike $K$, risk-free rate $r$, volatility $\sigma$, and time to expiration $T$, with edge-case handling at $T = 0$ and $\sigma = 0$.
+- **Binomial Lattice Trees (`src/models/binomial_tree.py`):** Recombining discrete-time trees supporting **Cox-Ross-Rubinstein (`crr`)**, **Jarrow-Rudd (`jarrow_rudd`)**, and **Trigeorgis (`trigeorgis`)** parameterizations for both **European** and **American** early-exercise contracts.
+- **Vectorized GBM Monte Carlo (`src/models/monte_carlo.py`):** NumPy-vectorized Geometric Brownian Motion simulation with **antithetic variates**, deterministic seeding, standard error estimation, and 95% confidence intervals.
+- **Top-5 Greeks (`src/greeks/analytical_greeks.py` & `src/greeks/numerical_greeks.py`):** Computes **Delta** ($\Delta$), **Gamma** ($\Gamma$), **Theta** ($\Theta$), **Vega** ($\mathcal{V}$), and **Rho** ($\rho$) analytically via closed-form Black-Scholes derivatives and numerically via binomial trees and Common Random Numbers (CRN) Monte Carlo.
 
 ---
 
@@ -70,11 +70,11 @@ $$
 
 The binomial parameterizations are:
 
-| Method | Up Factor ($u$) | Down Factor ($d$) | Risk-Neutral Probability ($p$) |
-| :--- | :--- | :--- | :--- |
-| CRR (`crr`) | $e^{\sigma\sqrt{\Delta t}}$ | $1/u$ | $\dfrac{e^{(r-q)\Delta t} - d}{u - d}$ |
-| Jarrow-Rudd (`jarrow_rudd`) | $e^{(r - q - \frac{1}{2}\sigma^2)\Delta t + \sigma\sqrt{\Delta t}}$ | $e^{(r - q - \frac{1}{2}\sigma^2)\Delta t - \sigma\sqrt{\Delta t}}$ | $0.5$ |
-| Trigeorgis (`trigeorgis`) | $e^{\sqrt{\sigma^2\Delta t + \left((r - q - \frac{1}{2}\sigma^2)\Delta t\right)^2}}$ | $1/u$ | $\dfrac{1}{2} + \dfrac{(r - q - \frac{1}{2}\sigma^2)\Delta t}{2\ln u}$ |
+| Method                      | Up Factor ($u$)                                                                      | Down Factor ($d$)                                                   | Risk-Neutral Probability ($p$)                                         |
+| :-------------------------- | :----------------------------------------------------------------------------------- | :------------------------------------------------------------------ | :--------------------------------------------------------------------- |
+| CRR (`crr`)                 | $e^{\sigma\sqrt{\Delta t}}$                                                          | $1/u$                                                               | $\dfrac{e^{(r-q)\Delta t} - d}{u - d}$                                 |
+| Jarrow-Rudd (`jarrow_rudd`) | $e^{(r - q - \frac{1}{2}\sigma^2)\Delta t + \sigma\sqrt{\Delta t}}$                  | $e^{(r - q - \frac{1}{2}\sigma^2)\Delta t - \sigma\sqrt{\Delta t}}$ | $0.5$                                                                  |
+| Trigeorgis (`trigeorgis`)   | $e^{\sqrt{\sigma^2\Delta t + \left((r - q - \frac{1}{2}\sigma^2)\Delta t\right)^2}}$ | $1/u$                                                               | $\dfrac{1}{2} + \dfrac{(r - q - \frac{1}{2}\sigma^2)\Delta t}{2\ln u}$ |
 
 For American options, each node takes the maximum of the hold value and intrinsic value:
 
@@ -104,17 +104,19 @@ $$
 
 ### 4. Top-5 Greeks
 
-| Greek | Definition | Analytical Formula (European) |
-| :--- | :--- | :--- |
-| Delta ($\Delta$) | $\dfrac{\partial V}{\partial S}$ | Call: $e^{-qT}N(d_1)$<br>Put: $e^{-qT}(N(d_1) - 1)$ |
-| Gamma ($\Gamma$) | $\dfrac{\partial^2 V}{\partial S^2}$ | $\dfrac{e^{-qT}N'(d_1)}{S\sigma\sqrt{T}}$ |
-| Theta ($\Theta$) | $-\dfrac{\partial V}{\partial T}$ (calendar-time decay) | Call: $-\dfrac{S\sigma e^{-qT}N'(d_1)}{2\sqrt{T}} - rKe^{-rT}N(d_2) + qSe^{-qT}N(d_1)$<br>Put: $-\dfrac{S\sigma e^{-qT}N'(d_1)}{2\sqrt{T}} + rKe^{-rT}N(-d_2) - qSe^{-qT}N(-d_1)$ |
-| Vega ($\mathcal{V}$) | $\dfrac{\partial V}{\partial\sigma}$ | $Se^{-qT}N'(d_1)\sqrt{T}$ |
-| Rho ($\rho$) | $\dfrac{\partial V}{\partial r}$ | Call: $KTe^{-rT}N(d_2)$<br>Put: $-KTe^{-rT}N(-d_2)$ |
+| Greek                | Definition                                              | Analytical Formula (European)                                                                                                                                                     |
+| :------------------- | :------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Delta ($\Delta$)     | $\dfrac{\partial V}{\partial S}$                        | Call: $e^{-qT}N(d_1)$<br>Put: $e^{-qT}(N(d_1) - 1)$                                                                                                                               |
+| Gamma ($\Gamma$)     | $\dfrac{\partial^2 V}{\partial S^2}$                    | $\dfrac{e^{-qT}N'(d_1)}{S\sigma\sqrt{T}}$                                                                                                                                         |
+| Theta ($\Theta$)     | $-\dfrac{\partial V}{\partial T}$ (calendar-time decay) | Call: $-\dfrac{S\sigma e^{-qT}N'(d_1)}{2\sqrt{T}} - rKe^{-rT}N(d_2) + qSe^{-qT}N(d_1)$<br>Put: $-\dfrac{S\sigma e^{-qT}N'(d_1)}{2\sqrt{T}} + rKe^{-rT}N(-d_2) - qSe^{-qT}N(-d_1)$ |
+| Vega ($\mathcal{V}$) | $\dfrac{\partial V}{\partial\sigma}$                    | $Se^{-qT}N'(d_1)\sqrt{T}$                                                                                                                                                         |
+| Rho ($\rho$)         | $\dfrac{\partial V}{\partial r}$                        | Call: $KTe^{-rT}N(d_2)$<br>Put: $-KTe^{-rT}N(-d_2)$                                                                                                                               |
 
 ---
 
 ## Setup & Running Locally
+
+- **Hosted App:** [https://multi-model-options-pricing-greeks-engine.streamlit.app/](https://multi-model-options-pricing-greeks-engine.streamlit.app/)
 
 ### Install Dependencies
 
