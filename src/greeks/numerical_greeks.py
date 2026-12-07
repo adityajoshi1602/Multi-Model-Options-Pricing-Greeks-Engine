@@ -7,7 +7,7 @@ from src.utils.validation import validate_bs_inputs
 
 BinomialMethod = Literal["crr", "jarrow_rudd", "trigeorgis"]
 
-def calculate_greeks(price_function, S, T, sigma, r):
+def calculate_greeks(price_function, S, T, sigma, r, hr=1e-4):
     """Calculate Delta, Gamma, Theta, Vega and Rho."""
 
     if T == 0 or sigma == 0:
@@ -21,7 +21,6 @@ def calculate_greeks(price_function, S, T, sigma, r):
 
     hs = max(0.01 * S, 1e-3)
     hv = max(0.01 * sigma, 1e-4)
-    hr = 1e-4
     ht = min(1 / 365, 0.1 * T)
 
     def price(s=S, t=T, sig=sigma, rate=r):
@@ -101,7 +100,7 @@ def calculate_binomial_greeks(
             method=method,
         )
 
-    return calculate_greeks(price, S, T, sigma, r)
+    return calculate_greeks(price, S, T, sigma, r,hr=0.005)
 
 
 def calculate_monte_carlo_greeks(
