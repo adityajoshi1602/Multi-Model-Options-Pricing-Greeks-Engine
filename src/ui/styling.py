@@ -124,22 +124,59 @@ def render_sidebar_inputs() -> EngineInputs:
 
 def render_help_section():
 
-    st.subheader("Model Information")
+    st.subheader("Model Information & Mathematical Methodology")
 
-    st.markdown("""
-    ### Pricing Models
+    st.markdown(r"""
+    ### 1. Pricing Models
 
-    - **Black-Scholes:** Calculates European option prices using a mathematical formula.
-    - **Binomial Tree:** Calculates option prices using a tree structure.
-    - **Monte Carlo:** Calculates option prices using random simulations.
+    All models price European (and American, for Binomial Trees) Call and Put contracts with continuous dividend yield $q$, spot price $S$, strike $K$, risk-free rate $r$, volatility $\sigma$, and time to expiration $T$ (in years).
 
-    ### Greeks
+    #### **Black-Scholes-Merton (Analytical Closed-Form)**
+    Computes exact European option values under geometric Brownian motion with constant volatility and interest rates:
+    $$C = S e^{-qT} N(d_1) - K e^{-rT} N(d_2)$$
+    $$P = K e^{-rT} N(-d_2) - S e^{-qT} N(-d_1)$$
+    where $N(\cdot)$ is the standard normal cumulative distribution function and:
+    $$d_1 = \frac{\ln(S / K) + (r - q + \tfrac{1}{2}\sigma^2)T}{\sigma\sqrt{T}}, \qquad d_2 = d_1 - \sigma\sqrt{T}$$
+    * **What we do:** Handles edge cases cleanly ($T = 0$ returns intrinsic payoff; $\sigma = 0$ returns discounted forward intrinsic value) and serves as the analytical benchmark for comparing numerical convergence.
 
-    The application calculates five important Greeks:
+    ---
 
-    - **Delta:** Measures how much the option price changes when the stock price changes.
-    - **Gamma:** Measures how much Delta changes.
-    - **Theta:** Measures the effect of time on the option price.
-    - **Vega:** Measures the effect of volatility on the option price.
-    - **Rho:** Measures the effect of interest rates on the option price.
+    #### **Binomial Lattice Tree (`CRR`, `Jarrow-Rudd`, `Trigeorgis`)**
+    Discretizes time to expiration $T$ into $N$ equal steps of length $\Delta t = T / N$, building a recombining price tree where at each node the underlying moves up by factor $u$ or down by factor $d$ with risk-neutral probability $p$:
+    $$V_{i,j} = e^{-r \Delta t} \left[ p \, V_{i+1, j+1} + (1 - p) \, V_{i+1, j} \right]$$
+    * **Cox-Ross-Rubinstein (`crr`):** $u = e^{\sigma\sqrt{\Delta t}}, \; d = 1/u, \; p = \frac{e^{(r - q)\Delta t} - d}{u - d}$
+    * **Jarrow-Rudd (`jarrow_rudd`):** Equal-probability drift-adjusted steps ($p = 0.5$) with $u = e^{(r - q - \frac{1}{2}\sigma^2)\Delta t + \sigma\sqrt{\Delta t}}$ and $d = e^{(r - q - \frac{1}{2}\sigma^2)\Delta t - \sigma\sqrt{\Delta t}}$
+    * **Trigeorgis (`trigeorgis`):** Additive log-space symmetry with $u = e^{\sqrt{\sigma^2 \Delta t + ((r - q - \frac{1}{2}\sigma^2)\Delta t)^2}}$, $d = 1/u$, and $p = \frac{1}{2} + \frac{(r - q - \frac{1}{2}\sigma^2)\Delta t}{2\ln u}$
+    * **What we do:** Uses backward induction from terminal payoff to $t = 0$. When **American Early Exercise** is enabled, each node compares continuation value against immediate exercise payoff ($\max(S_{i,j} - K, 0)$ for Calls; $\max(K - S_{i,j}, 0)$ for Puts).
+
+    ---
+
+    #### **Vectorized GBM Monte Carlo Simulation**
+    Simulates $M$ risk-neutral asset price trajectories across $N_{\text{steps}}$ intervals ($\Delta t = T / N_{\text{steps}}$) using exact log-normal increments:
+    $$S_{t + \Delta t} = S_t \exp\left( \left(r - q - \tfrac{1}{2}\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\, Z_t \right), \qquad Z_t \sim \mathcal{N}(0, 1)$$
+    The option price is estimated as the discounted sample mean of terminal payoffs $Y_i = e^{-rT}\,\text{Payoff}(S_T^{(i)})$, along with standard error and 95% confidence interval:
+    $$\hat{V} = \frac{1}{M}\sum_{i=1}^{M} Y_i, \qquad \text{SE} = \frac{s_Y}{\sqrt{M}}, \qquad \text{95\% CI} = \hat{V} \pm 1.96\,\text{SE}$$
+    * **What we do:** Applies **antithetic variates** (pairing $Z$ with $-Z$) to reduce estimator variance and supports deterministic seeding for reproducible comparisons.
+
+    ---
+
+    ### 2. Top-5 First-Order Greeks
+
+    The engine computes the five primary risk sensitivities analytically (via Black-Scholes closed-form derivatives) and numerically (via lattice node differences for Binomial Trees and **Common Random Numbers (CRN)** central finite differences for Monte Carlo):
+
+    * **Delta ($\Delta = \frac{\partial V}{\partial S}$):** Sensitivity of option value to a \$1 change in spot price $S$.
+      $$\Delta_{\text{Call}} = e^{-qT} N(d_1), \qquad \Delta_{\text{Put}} = e^{-qT}\big(N(d_1) - 1\big)$$
+
+    * **Gamma ($\Gamma = \frac{\partial^2 V}{\partial S^2}$):** Rate of change of Delta with respect to spot price $S$ (identical for European Calls and Puts).
+      $$\Gamma = \frac{e^{-qT} N'(d_1)}{S \sigma \sqrt{T}}, \qquad N'(x) = \frac{1}{\sqrt{2\pi}}e^{-x^2/2}$$
+
+    * **Theta ($\Theta = -\frac{\partial V}{\partial T}$):** Calendar-time decay per year as expiration approaches (negative values indicate value lost as time passes).
+      $$\Theta_{\text{Call}} = -\frac{S \sigma e^{-qT} N'(d_1)}{2\sqrt{T}} - r K e^{-rT} N(d_2) + q S e^{-qT} N(d_1)$$
+      $$\Theta_{\text{Put}} = -\frac{S \sigma e^{-qT} N'(d_1)}{2\sqrt{T}} + r K e^{-rT} N(-d_2) - q S e^{-qT} N(-d_1)$$
+
+    * **Vega ($\mathcal{V} = \frac{\partial V}{\partial \sigma}$):** Sensitivity of option price to changes in implied volatility $\sigma$ (identical for European Calls and Puts).
+      $$\mathcal{V} = S e^{-qT} N'(d_1) \sqrt{T}$$
+
+    * **Rho ($\rho = \frac{\partial V}{\partial r}$):** Sensitivity of option price to changes in the continuously compounded risk-free interest rate $r$.
+      $$\rho_{\text{Call}} = K T e^{-rT} N(d_2), \qquad \rho_{\text{Put}} = -K T e^{-rT} N(-d_2)$$
     """)
