@@ -8,10 +8,10 @@ The core objective of this repository is the **Python pricing and Greeks engine*
 
 ## Core Focus: Pricing & Greeks Engine (`src/`)
 
-- **Black-Scholes-Merton Model (`src/models/black_scholes.py`):** Closed-form European Call and Put valuation supporting continuous dividend yield $q$, spot price $S$, strike $K$, risk-free rate $r$, volatility $\sigma$, and time to expiration $T$, with edge-case handling at $T = 0$ and $\sigma = 0$.
-- **Binomial Lattice Trees (`src/models/binomial_tree.py`):** Recombining discrete-time trees supporting **Cox-Ross-Rubinstein (`crr`)**, **Jarrow-Rudd (`jarrow_rudd`)**, and **Trigeorgis (`trigeorgis`)** parameterizations for both **European** and **American** early-exercise contracts.
-- **Vectorized GBM Monte Carlo (`src/models/monte_carlo.py`):** NumPy-vectorized Geometric Brownian Motion simulation with **antithetic variates**, deterministic seeding, standard error estimation, and 95% confidence intervals.
-- **Top-5 Greeks (`src/greeks/analytical_greeks.py` & `src/greeks/numerical_greeks.py`):** Computes **Delta** ($\Delta$), **Gamma** ($\Gamma$), **Theta** ($\Theta$), **Vega** ($\mathcal{V}$), and **Rho** ($\rho$) analytically via closed-form Black-Scholes derivatives and numerically via binomial trees and Common Random Numbers (CRN) Monte Carlo.
+* **Black-Scholes-Merton Model (`src/models/black_scholes.py`):** Closed-form European Call and Put valuation supporting continuous dividend yield $q$, spot price $S$, strike $K$, risk-free rate $r$, volatility $\sigma$, and time to expiration $T$, with edge-case handling at $T = 0$ and $\sigma = 0$.
+* **Binomial Lattice Trees (`src/models/binomial_tree.py`):** Recombining discrete-time trees supporting **Cox-Ross-Rubinstein (`crr`)**, **Jarrow-Rudd (`jarrow_rudd`)**, and **Trigeorgis (`trigeorgis`)** parameterizations for both **European** and **American** early-exercise contracts.
+* **Vectorized GBM Monte Carlo (`src/models/monte_carlo.py`):** NumPy-vectorized Geometric Brownian Motion simulation with **antithetic variates**, deterministic seeding, standard error estimation, and 95% confidence intervals.
+* **Top-5 Greeks (`src/greeks/analytical_greeks.py` & `src/greeks/numerical_greeks.py`):** Computes **Delta** ($\Delta$), **Gamma** ($\Gamma$), **Theta** ($\Theta$), **Vega** ($\mathcal{V}$), and **Rho** ($\rho$) analytically via closed-form Black-Scholes derivatives and numerically via binomial trees and Common Random Numbers (CRN) Monte Carlo.
 
 ---
 
@@ -46,19 +46,27 @@ Multi-Model Options Pricing & Greeks Engine/
 
 The European Call and Put prices are:
 
-$$C = Se^{-qT}N(d_1) - Ke^{-rT}N(d_2)$$
+$$
+C = Se^{-qT}N(d_1) - Ke^{-rT}N(d_2)
+$$
 
-$$P = Ke^{-rT}N(-d_2) - Se^{-qT}N(-d_1)$$
+$$
+P = Ke^{-rT}N(-d_2) - Se^{-qT}N(-d_1)
+$$
 
 where:
 
-$$d_1 = \frac{\ln(S/K) + \left(r - q + \frac{1}{2}\sigma^2\right)T}{\sigma\sqrt{T}}, \qquad d_2 = d_1 - \sigma\sqrt{T}$$
+$$
+d_1 = \frac{\ln(S/K) + \left(r - q + \frac{1}{2}\sigma^2\right)T}{\sigma\sqrt{T}}, \qquad d_2 = d_1 - \sigma\sqrt{T}
+$$
 
 ### 2. Binomial Lattice Models
 
 Over $N$ steps of length $\Delta t = T/N$, backward induction discounts expected node values:
 
-$$V_{i,j} = e^{-r\Delta t}\left[pV_{i+1,j+1} + (1 - p)V_{i+1,j}\right]$$
+$$
+V_{i,j} = e^{-r\Delta t}\left[pV_{i+1,j+1} + (1 - p)V_{i+1,j}\right]
+$$
 
 The binomial parameterizations are:
 
@@ -70,21 +78,29 @@ The binomial parameterizations are:
 
 For American options, each node takes the maximum of the hold value and intrinsic value:
 
-$$V_{i,j} = \max\left(V_{i,j}^{\text{hold}},\ \operatorname{Intrinsic}(S_{i,j})\right)$$
+$$
+V_{i,j} = \max\left(V_{i,j}^{\text{hold}},\ \text{Intrinsic}(S_{i,j})\right)
+$$
 
 ### 3. Geometric Brownian Motion (GBM) Monte Carlo
 
 The model simulates $M$ asset trajectories across $N_{\text{steps}}$ intervals, where $\Delta t = T/N_{\text{steps}}$:
 
-$$S_{t+\Delta t} = S_t\exp\left(\left(r - q - \frac{1}{2}\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t\right), \qquad Z_t \sim \mathcal{N}(0, 1)$$
+$$
+S_{t+\Delta t} = S_t\exp\left(\left(r - q - \frac{1}{2}\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t\right), \qquad Z_t \sim \mathcal{N}(0, 1)
+$$
 
 With discounted terminal payoffs:
 
-$$Y_i = e^{-rT}\operatorname{Payoff}\left(S_T^{(i)}\right)$$
+$$
+Y_i = e^{-rT}\,\text{Payoff}\left(S_T^{(i)}\right)
+$$
 
 The Monte Carlo estimate, standard error, and 95% confidence interval are:
 
-$$\widehat{V} = \frac{1}{M}\sum_{i=1}^{M}Y_i, \qquad SE = \frac{s_Y}{\sqrt{M}}, \qquad 95\%\text{ CI} = \widehat{V} \pm 1.96\,SE$$
+$$
+\widehat{V} = \frac{1}{M}\sum_{i=1}^{M}Y_i, \qquad SE = \frac{s_Y}{\sqrt{M}}, \qquad 95\%\text{ CI} = \widehat{V} \pm 1.96\,SE
+$$
 
 ### 4. Top-5 Greeks
 
