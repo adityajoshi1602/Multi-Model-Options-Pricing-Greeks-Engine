@@ -49,9 +49,33 @@ DEFAULT_INPUTS = EngineInputs(
 )
 
 
+def _initialize_form_defaults():
+    defaults_map = {
+        "opt_type": DEFAULT_INPUTS.option_type,
+        "spot": DEFAULT_INPUTS.S,
+        "strike": DEFAULT_INPUTS.K,
+        "expiry": DEFAULT_INPUTS.T,
+        "rate": DEFAULT_INPUTS.r,
+        "div_yield": DEFAULT_INPUTS.q,
+        "vol": DEFAULT_INPUTS.sigma,
+        "binom_method": DEFAULT_INPUTS.binomial_method,
+        "binom_steps": DEFAULT_INPUTS.steps,
+        "binom_american": DEFAULT_INPUTS.american,
+        "mc_sims": DEFAULT_INPUTS.num_simulations,
+        "mc_steps": DEFAULT_INPUTS.num_steps,
+        "mc_seed": DEFAULT_INPUTS.seed,
+        "mc_anti": DEFAULT_INPUTS.antithetic,
+    }
+    for key, val in defaults_map.items():
+        if key not in st.session_state:
+            st.session_state[key] = val
+
+
 def render_sidebar_inputs() -> EngineInputs:
     if "active_inputs" not in st.session_state:
         st.session_state["active_inputs"] = DEFAULT_INPUTS
+
+    _initialize_form_defaults()
 
     with st.sidebar:
         st.title("Model & Market Controls")
@@ -65,13 +89,13 @@ def render_sidebar_inputs() -> EngineInputs:
         with st.form("pricing_form"):
             st.subheader("Contract & Market")
             option_type = st.selectbox("Option Type", ["Call", "Put"], key="opt_type")
-            S = float(st.number_input("Spot Price (S)", min_value=0.01, value=105.0, step=1.0, key="spot"))
-            K = float(st.number_input("Strike Price (K)", min_value=0.01, value=100.0, step=1.0, key="strike"))
-            T = float(st.number_input("Time to Expiry (T, years)", min_value=0.0, value=1.0, step=0.05, key="expiry"))
-            r = float(st.number_input("Risk-Free Rate (r)", value=0.05, step=0.005, format="%.4f", key="rate"))
-            q = float(st.number_input("Dividend Yield (q)", value=0.015, step=0.005, format="%.4f", key="div_yield"))
+            S = float(st.number_input("Spot Price (S)", min_value=0.01, step=1.0, key="spot"))
+            K = float(st.number_input("Strike Price (K)", min_value=0.01, step=1.0, key="strike"))
+            T = float(st.number_input("Time to Expiry (T, years)", min_value=0.0, step=0.05, key="expiry"))
+            r = float(st.number_input("Risk-Free Rate (r)", step=0.005, format="%.4f", key="rate"))
+            q = float(st.number_input("Dividend Yield (q)", step=0.005, format="%.4f", key="div_yield"))
             sigma = float(
-                st.number_input("Volatility (sigma)", min_value=0.0, value=0.20, step=0.01, format="%.4f", key="vol")
+                st.number_input("Volatility (sigma)", min_value=0.0, step=0.01, format="%.4f", key="vol")
             )
 
             st.markdown("---")
@@ -81,17 +105,17 @@ def render_sidebar_inputs() -> EngineInputs:
                 ["crr", "jarrow_rudd", "trigeorgis"],
                 key="binom_method",
             )
-            steps = int(st.slider("Lattice Steps", min_value=10, max_value=800, value=200, step=10, key="binom_steps"))
-            american = bool(st.checkbox("American Early Exercise", value=False, key="binom_american"))
+            steps = int(st.slider("Lattice Steps", min_value=10, max_value=800, step=10, key="binom_steps"))
+            american = bool(st.checkbox("American Early Exercise", key="binom_american"))
 
             st.markdown("---")
             st.subheader("GBM Monte Carlo")
             num_simulations = int(
-                st.number_input("Simulations", min_value=200, max_value=150_000, value=20_000, step=2_000, key="mc_sims")
+                st.number_input("Simulations", min_value=200, max_value=150_000, step=2_000, key="mc_sims")
             )
-            num_steps = int(st.number_input("Time Steps", min_value=1, max_value=500, value=100, step=10, key="mc_steps"))
-            seed = int(st.number_input("Random Seed", min_value=0, value=42, step=1, key="mc_seed"))
-            antithetic = bool(st.checkbox("Antithetic Variates", value=True, key="mc_anti"))
+            num_steps = int(st.number_input("Time Steps", min_value=1, max_value=500, step=10, key="mc_steps"))
+            seed = int(st.number_input("Random Seed", min_value=0, step=1, key="mc_seed"))
+            antithetic = bool(st.checkbox("Antithetic Variates", key="mc_anti"))
 
             submitted = st.form_submit_button("Submit", use_container_width=True)
 

@@ -6,19 +6,16 @@ import streamlit as st
 
 from src.models.binomial_tree import binomial_tree_price
 from src.models.black_scholes import black_scholes_price
-from src.models.monte_carlo import MonteCarloResult, monte_carlo_gbm
-from src.ui.styling import EngineInputs
+from src.models.monte_carlo import monte_carlo_gbm
 
 
 def _safe_pct_diff(value, benchmark):
     if abs(benchmark) < 1e-12:
         return None
-
     return abs(value - benchmark) / abs(benchmark) * 100
 
 
 def render_price_comparison_chart(inputs, bs_price, bt_price, mc_res):
-
     fig, ax = plt.subplots(figsize=(8, 4))
 
     labels = [
@@ -48,7 +45,6 @@ def render_price_comparison_chart(inputs, bs_price, bt_price, mc_res):
     ax.set_ylabel("Option Price")
     ax.grid(axis="y", alpha=0.3)
 
-    # Calculate percentage differences
     bt_diff = _safe_pct_diff(bt_price, bs_price)
     mc_diff = _safe_pct_diff(mc_res.price, bs_price)
 
@@ -64,7 +60,6 @@ def render_price_comparison_chart(inputs, bs_price, bt_price, mc_res):
 
 
 def render_strike_sensitivity_chart(inputs):
-
     strikes = np.linspace(
         max(1.0, inputs.S * 0.6),
         inputs.S * 1.4,
@@ -75,7 +70,6 @@ def render_strike_sensitivity_chart(inputs):
     bt_prices = []
 
     for strike in strikes:
-
         price1 = black_scholes_price(
             inputs.option_type,
             S=inputs.S,
@@ -85,7 +79,6 @@ def render_strike_sensitivity_chart(inputs):
             sigma=inputs.sigma,
             q=inputs.q
         )
-
         bs_prices.append(price1)
 
         price2 = binomial_tree_price(
@@ -100,15 +93,21 @@ def render_strike_sensitivity_chart(inputs):
             american=inputs.american,
             method=inputs.binomial_method
         )
-
         bt_prices.append(price2)
 
     fig, ax = plt.subplots(figsize=(6, 4))
 
-    ax.plot(strikes, bs_prices, label="Black-Scholes")
-    ax.plot(strikes, bt_prices, label="Binomial")
+    ax.plot(strikes, bs_prices, label="Black-Scholes (European)")
+    ax.plot(
+        strikes,
+        bt_prices,
+        label=f"Binomial ({'American' if inputs.american else 'European'})"
+    )
 
-    ax.set_title("Strike Price Sensitivity")
+    title = "Strike Price Sensitivity"
+    if inputs.american:
+        title += " (American vs. European BS)"
+    ax.set_title(title)
     ax.set_xlabel("Strike Price")
     ax.set_ylabel("Option Price")
     ax.legend()
@@ -120,7 +119,6 @@ def render_strike_sensitivity_chart(inputs):
 
 
 def render_volatility_sensitivity_chart(inputs):
-
     volatilities = np.linspace(
         0.01,
         max(0.80, inputs.sigma * 2),
@@ -131,7 +129,6 @@ def render_volatility_sensitivity_chart(inputs):
     bt_prices = []
 
     for volatility in volatilities:
-
         price1 = black_scholes_price(
             inputs.option_type,
             S=inputs.S,
@@ -141,7 +138,6 @@ def render_volatility_sensitivity_chart(inputs):
             sigma=float(volatility),
             q=inputs.q
         )
-
         bs_prices.append(price1)
 
         price2 = binomial_tree_price(
@@ -156,15 +152,21 @@ def render_volatility_sensitivity_chart(inputs):
             american=inputs.american,
             method=inputs.binomial_method
         )
-
         bt_prices.append(price2)
 
     fig, ax = plt.subplots(figsize=(6, 4))
 
-    ax.plot(volatilities, bs_prices, label="Black-Scholes")
-    ax.plot(volatilities, bt_prices, label="Binomial")
+    ax.plot(volatilities, bs_prices, label="Black-Scholes (European)")
+    ax.plot(
+        volatilities,
+        bt_prices,
+        label=f"Binomial ({'American' if inputs.american else 'European'})"
+    )
 
-    ax.set_title("Volatility Sensitivity")
+    title = "Volatility Sensitivity"
+    if inputs.american:
+        title += " (American vs. European BS)"
+    ax.set_title(title)
     ax.set_xlabel("Volatility")
     ax.set_ylabel("Option Price")
     ax.legend()
@@ -176,7 +178,6 @@ def render_volatility_sensitivity_chart(inputs):
 
 
 def render_expiry_sensitivity_chart(inputs):
-
     expiries = np.linspace(
         0.01,
         max(1.5, inputs.T * 2),
@@ -187,7 +188,6 @@ def render_expiry_sensitivity_chart(inputs):
     bt_prices = []
 
     for expiry in expiries:
-
         price1 = black_scholes_price(
             inputs.option_type,
             S=inputs.S,
@@ -197,7 +197,6 @@ def render_expiry_sensitivity_chart(inputs):
             sigma=inputs.sigma,
             q=inputs.q
         )
-
         bs_prices.append(price1)
 
         price2 = binomial_tree_price(
@@ -212,15 +211,21 @@ def render_expiry_sensitivity_chart(inputs):
             american=inputs.american,
             method=inputs.binomial_method
         )
-
         bt_prices.append(price2)
 
     fig, ax = plt.subplots(figsize=(6, 4))
 
-    ax.plot(expiries, bs_prices, label="Black-Scholes")
-    ax.plot(expiries, bt_prices, label="Binomial")
+    ax.plot(expiries, bs_prices, label="Black-Scholes (European)")
+    ax.plot(
+        expiries,
+        bt_prices,
+        label=f"Binomial ({'American' if inputs.american else 'European'})"
+    )
 
-    ax.set_title("Expiry Time Sensitivity")
+    title = "Expiry Time Sensitivity"
+    if inputs.american:
+        title += " (American vs. European BS)"
+    ax.set_title(title)
     ax.set_xlabel("Time to Expiry (Years)")
     ax.set_ylabel("Option Price")
     ax.legend()
@@ -231,12 +236,41 @@ def render_expiry_sensitivity_chart(inputs):
     plt.close(fig)
 
 
-def render_monte_carlo_paths_and_histogram(inputs, mc_res, bs_price):
+@st.cache_data(show_spinner=False)
+def _simulate_sample_paths(
+    option_type: str,
+    S: float,
+    K: float,
+    T: float,
+    r: float,
+    sigma: float,
+    q: float,
+    num_steps: int,
+    seed: int,
+    antithetic: bool,
+    num_paths: int,
+):
+    path_res = monte_carlo_gbm(
+        option_type,
+        S=S,
+        K=K,
+        T=T,
+        r=r,
+        sigma=sigma,
+        q=q,
+        num_simulations=max(200, num_paths),
+        num_steps=num_steps,
+        seed=seed,
+        antithetic=antithetic,
+        return_paths=num_paths,
+    )
+    return path_res.sample_paths
 
+
+def render_monte_carlo_paths_and_histogram(inputs, mc_res, bs_price):
     col1, col2 = st.columns(2)
 
     with col1:
-
         st.subheader("Monte Carlo Price Paths")
 
         num_paths = st.slider(
@@ -247,7 +281,7 @@ def render_monte_carlo_paths_and_histogram(inputs, mc_res, bs_price):
             step=5
         )
 
-        path_res = monte_carlo_gbm(
+        sample_paths = _simulate_sample_paths(
             inputs.option_type,
             S=inputs.S,
             K=inputs.K,
@@ -255,17 +289,16 @@ def render_monte_carlo_paths_and_histogram(inputs, mc_res, bs_price):
             r=inputs.r,
             sigma=inputs.sigma,
             q=inputs.q,
-            num_simulations=max(inputs.num_simulations, num_paths),
             num_steps=inputs.num_steps,
             seed=inputs.seed,
             antithetic=inputs.antithetic,
-            return_paths=num_paths
+            num_paths=num_paths,
         )
 
         fig, ax = plt.subplots(figsize=(6, 4))
 
-        if path_res.sample_paths is not None:
-            for path in path_res.sample_paths:
+        if sample_paths is not None:
+            for path in sample_paths[:num_paths]:
                 ax.plot(path)
 
         ax.set_title("Simulated Stock Price Paths")
@@ -278,17 +311,16 @@ def render_monte_carlo_paths_and_histogram(inputs, mc_res, bs_price):
         plt.close(fig)
 
     with col2:
-
         st.subheader("Discounted Payoff Distribution")
 
-        payoffs = mc_res.discounted_payoffs
+        payoffs = np.asarray(mc_res.discounted_payoffs)
+
+        if payoffs.size == 0:
+            st.info("No discounted payoffs available to display.")
+            return
 
         mean_value = float(np.mean(payoffs))
-
-        std_value = (
-            float(np.std(payoffs, ddof=1))
-            if len(payoffs) > 1 else 0.0
-        )
+        std_value = float(np.std(payoffs, ddof=1)) if payoffs.size > 1 else 0.0
 
         fig, ax = plt.subplots(figsize=(6, 4))
 
@@ -320,7 +352,6 @@ def render_monte_carlo_paths_and_histogram(inputs, mc_res, bs_price):
         st.pyplot(fig)
         plt.close(fig)
 
-        # Display payoff statistics
         c1, c2, c3, c4 = st.columns(4)
 
         c1.metric("Mean", f"{mean_value:.4f}")
