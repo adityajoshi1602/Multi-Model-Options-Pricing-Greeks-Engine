@@ -1,6 +1,6 @@
 import math
 import numpy as np
-
+from typing import Literal
 from src.utils.validation import validate_bs_inputs
 
 def _intrinsic_value(option_type, S, K):
@@ -9,6 +9,8 @@ def _intrinsic_value(option_type, S, K):
     else:
         return max(K - S, 0.0)
 
+
+BinomialMethod = Literal["crr", "jarrow_rudd", "trigeorgis"]
 
 def binomial_tree_price(
     option_type,

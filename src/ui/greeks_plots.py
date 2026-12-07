@@ -13,6 +13,7 @@ from src.ui.styling import EngineInputs
 
 TOP_FIVE_GREEKS = ("delta", "gamma", "theta", "vega", "rho")
 
+
 def _safe_pct_diff(value, benchmark):
 
     if abs(benchmark) < 1e-12:
@@ -25,7 +26,7 @@ def render_top5_greeks_table(inputs):
 
     st.subheader("Top 5 Greeks Comparison")
 
-    ana, _ = calculate_analytical_greeks(
+    ana = calculate_analytical_greeks(
         inputs.option_type,
         S=inputs.S,
         K=inputs.K,
@@ -35,7 +36,7 @@ def render_top5_greeks_table(inputs):
         q=inputs.q
     )
 
-    bt, _ = calculate_binomial_greeks(
+    bt = calculate_binomial_greeks(
         inputs.option_type,
         S=inputs.S,
         K=inputs.K,
@@ -48,7 +49,7 @@ def render_top5_greeks_table(inputs):
         method=inputs.binomial_method
     )
 
-    mc, _ = calculate_monte_carlo_greeks(
+    mc = calculate_monte_carlo_greeks(
         inputs.option_type,
         S=inputs.S,
         K=inputs.K,
@@ -90,17 +91,17 @@ def render_single_greek_comparison(inputs):
         format_func=lambda x: x.capitalize()
     )
 
-    ana, _ = calculate_analytical_greeks(
+    ana = calculate_analytical_greeks(
         inputs.option_type,
         S=inputs.S,
         K=inputs.K,
         T=inputs.T,
         r=inputs.r,
         sigma=inputs.sigma,
-        q=inputs.q
+        q=inputs.q,
     )
 
-    bt, _ = calculate_binomial_greeks(
+    bt = calculate_binomial_greeks(
         inputs.option_type,
         S=inputs.S,
         K=inputs.K,
@@ -113,7 +114,7 @@ def render_single_greek_comparison(inputs):
         method=inputs.binomial_method
     )
 
-    mc, _ = calculate_monte_carlo_greeks(
+    mc = calculate_monte_carlo_greeks(
         inputs.option_type,
         S=inputs.S,
         K=inputs.K,
@@ -200,7 +201,7 @@ def build_top5_greeks_surface(inputs):
 
             def calculate_value(x, y, g=greek):
 
-                result, _ = calculate_analytical_greeks(
+                result = calculate_analytical_greeks(
                     inputs.option_type,
                     S=float(x),
                     K=inputs.K,
@@ -231,7 +232,7 @@ def build_top5_greeks_surface(inputs):
 
             def calculate_value(x, y, g=greek):
 
-                result, _ = calculate_analytical_greeks(
+                result = calculate_analytical_greeks(
                     inputs.option_type,
                     S=float(y),
                     K=inputs.K,
@@ -262,7 +263,7 @@ def build_top5_greeks_surface(inputs):
 
             def calculate_value(x, y, g=greek):
 
-                result, _ = calculate_analytical_greeks(
+                result = calculate_analytical_greeks(
                     inputs.option_type,
                     S=float(y),
                     K=inputs.K,

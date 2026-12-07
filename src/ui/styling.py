@@ -31,92 +31,95 @@ def render_app_header():
     st.write("Calculate option prices and Greeks using different pricing models.")
 
 
-def render_sidebar_inputs():
+DEFAULT_INPUTS = EngineInputs(
+    option_type="Call",
+    S=105.0,
+    K=100.0,
+    T=1.0,
+    r=0.05,
+    q=0.015,
+    sigma=0.20,
+    binomial_method="crr",
+    steps=200,
+    american=False,
+    num_simulations=20_000,
+    num_steps=100,
+    seed=42,
+    antithetic=True,
+)
+
+
+def render_sidebar_inputs() -> EngineInputs:
+    if "active_inputs" not in st.session_state:
+        st.session_state["active_inputs"] = DEFAULT_INPUTS
 
     with st.sidebar:
         st.title("Model & Market Controls")
 
-        if st.button("Reset Inputs"):
-            st.session_state.clear()
+        if st.button("Reset Inputs", use_container_width=True):
+            for key in list(st.session_state.keys()):
+                del st.session_state[key]
             st.rerun()
 
-        st.subheader("Contract & Market")
+        st.markdown("---")
+        with st.form("pricing_form"):
+            st.subheader("Contract & Market")
+            option_type = st.selectbox("Option Type", ["Call", "Put"], key="opt_type")
+            S = float(st.number_input("Spot Price (S)", min_value=0.01, value=105.0, step=1.0, key="spot"))
+            K = float(st.number_input("Strike Price (K)", min_value=0.01, value=100.0, step=1.0, key="strike"))
+            T = float(st.number_input("Time to Expiry (T, years)", min_value=0.0, value=1.0, step=0.05, key="expiry"))
+            r = float(st.number_input("Risk-Free Rate (r)", value=0.05, step=0.005, format="%.4f", key="rate"))
+            q = float(st.number_input("Dividend Yield (q)", value=0.015, step=0.005, format="%.4f", key="div_yield"))
+            sigma = float(
+                st.number_input("Volatility (sigma)", min_value=0.0, value=0.20, step=0.01, format="%.4f", key="vol")
+            )
 
-        option_type = st.selectbox("Option Type", ["Call", "Put"])
+            st.markdown("---")
+            st.subheader("Binomial Lattice")
+            binomial_method: BinomialMethod = st.selectbox(  # type: ignore[assignment]
+                "Lattice Method",
+                ["crr", "jarrow_rudd", "trigeorgis"],
+                key="binom_method",
+            )
+            steps = int(st.slider("Lattice Steps", min_value=10, max_value=800, value=200, step=10, key="binom_steps"))
+            american = bool(st.checkbox("American Early Exercise", value=False, key="binom_american"))
 
-        S = st.number_input("Spot Price", min_value=0.01, value=105.0)
-        K = st.number_input("Strike Price", min_value=0.01, value=100.0)
-        T = st.number_input("Time to Expiry", min_value=0.0, value=1.0)
+            st.markdown("---")
+            st.subheader("GBM Monte Carlo")
+            num_simulations = int(
+                st.number_input("Simulations", min_value=200, max_value=150_000, value=20_000, step=2_000, key="mc_sims")
+            )
+            num_steps = int(st.number_input("Time Steps", min_value=1, max_value=500, value=100, step=10, key="mc_steps"))
+            seed = int(st.number_input("Random Seed", min_value=0, value=42, step=1, key="mc_seed"))
+            antithetic = bool(st.checkbox("Antithetic Variates", value=True, key="mc_anti"))
 
-        r = st.number_input("Risk-Free Rate", value=0.05)
-        q = st.number_input("Dividend Yield", value=0.015)
-        sigma = st.number_input("Volatility", min_value=0.0, value=0.20)
+            submitted = st.form_submit_button("Submit", use_container_width=True)
+
+        if submitted:
+            st.session_state["active_inputs"] = EngineInputs(
+                option_type=option_type,
+                S=S,
+                K=K,
+                T=T,
+                r=r,
+                q=q,
+                sigma=sigma,
+                binomial_method=binomial_method,
+                steps=steps,
+                american=american,
+                num_simulations=num_simulations,
+                num_steps=num_steps,
+                seed=seed,
+                antithetic=antithetic,
+            )
 
         st.markdown("---")
-
-        st.subheader("Binomial Lattice")
-
-        binomial_method = st.selectbox(
-            "Lattice Method",
-            ["crr", "jarrow_rudd", "trigeorgis"]
-        )
-
-        steps = st.slider(
-            "Lattice Steps",
-            min_value=10,
-            max_value=800,
-            value=200
-        )
-
-        american = st.checkbox("American Early Exercise")
-
-        st.markdown("---")
-
-        st.subheader("GBM Monte Carlo")
-
-        num_simulations = st.number_input(
-            "Number of Simulations",
-            min_value=200,
-            max_value=150000,
-            value=20000
-        )
-
-        num_steps = st.number_input(
-            "Number of Time Steps",
-            min_value=1,
-            max_value=500,
-            value=100
-        )
-
-        seed = st.number_input("Random Seed", min_value=0, value=42)
-
-        antithetic = st.checkbox(
-            "Use Antithetic Variates",
-            value=True
-        )
-
-        st.markdown("---")
-
         st.caption(
-            "The five Greeks are Delta, Gamma, Theta, Vega and Rho."
+            "Top-5 Greeks tracked: Delta, Gamma, Theta, Vega, Rho. "
+            "Theta uses calendar-time decay (-d/dT)."
         )
 
-    return EngineInputs(
-        option_type=option_type,
-        S=float(S),
-        K=float(K),
-        T=float(T),
-        r=float(r),
-        q=float(q),
-        sigma=float(sigma),
-        binomial_method=binomial_method,
-        steps=int(steps),
-        american=american,
-        num_simulations=int(num_simulations),
-        num_steps=int(num_steps),
-        seed=int(seed),
-        antithetic=antithetic
-    )
+    return st.session_state["active_inputs"]
 
 
 def render_help_section():
@@ -139,11 +142,4 @@ def render_help_section():
     - **Theta:** Measures the effect of time on the option price.
     - **Vega:** Measures the effect of volatility on the option price.
     - **Rho:** Measures the effect of interest rates on the option price.
-
-    ### Session Information
-
-    - All calculations are performed in memory.
-    - No database or login is required.
-    - Charts are not permanently saved.
-    - Refreshing the page resets the application.
     """)
