@@ -87,7 +87,7 @@ $$
 The model simulates $M$ asset trajectories across $N_{\text{steps}}$ intervals, where $\Delta t = T/N_{\text{steps}}$:
 
 $$
-S_{t+\Delta t} = S_t\exp\left(\left(r - q - \frac{1}{2}\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\,Z_t\right), \qquad Z_t \sim \mathcal{N}(0, 1)
+S_{t+\Delta t} = S_t\exp\left(\left(r - q - \frac{1}{2}\sigma^2\right)\Delta t + \sigma\sqrt{\Delta t}\ Z_t \right), \qquad Z_t \sim \mathcal{N}(0, 1)
 $$
 
 With discounted terminal payoffs:
