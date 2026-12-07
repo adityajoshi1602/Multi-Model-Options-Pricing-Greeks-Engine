@@ -1,4 +1,5 @@
 import math
+import numpy as np
 
 from src.utils.validation import validate_bs_inputs
 
@@ -8,10 +9,28 @@ def _intrinsic_value(option_type, S, K):
     else:
         return max(K - S, 0.0)
 
-def validate_binomial_inputs(
-    option_type, S, K, T, r, sigma,
-    q=0.0, steps=200, american=False
+
+def binomial_tree_price(
+    option_type,
+    S,
+    K,
+    T,
+    r,
+    sigma,
+    q=0.0,
+    steps=200,
+    american=False,
+    method="crr"
 ):
+    """
+    Price European or American options using a binomial tree.
+
+    Methods:
+        crr          : Cox-Ross-Rubinstein
+        jarrow_rudd  : Jarrow-Rudd
+        trigeorgis   : Trigeorgis
+    """
+
     opt = validate_bs_inputs(
         option_type=option_type,
         spot=S,
@@ -19,7 +38,7 @@ def validate_binomial_inputs(
         time_to_expiry=T,
         rate=r,
         volatility=sigma,
-        dividend_yield=q,
+        dividend_yield=q
     )
 
     if not isinstance(steps, int) or isinstance(steps, bool) or steps < 1:
@@ -28,21 +47,10 @@ def validate_binomial_inputs(
     if not isinstance(american, bool):
         raise ValueError("american must be True or False.")
 
-    return opt
+    method = method.lower()
 
-
-def binomial_tree_price(
-    option_type, S, K, T, r, sigma,
-    q=0.0, steps=200, american=False
-):
-    """
-    Calculate the price of a European or American Call/Put option
-    using the CRR Binomial Tree model.
-    """
-
-    opt = validate_binomial_inputs(
-        option_type, S, K, T, r, sigma, q, steps, american
-    )
+    if method not in ("crr", "jarrow_rudd", "trigeorgis"):
+        raise ValueError("Invalid binomial method.")
 
     if T == 0:
         return float(_intrinsic_value(opt, S, K))
@@ -50,57 +58,67 @@ def binomial_tree_price(
     dt = T / steps
     discount = math.exp(-r * dt)
 
+    mu = r - q
+    drift = (mu - 0.5 * sigma**2) * dt
+
     if sigma == 0:
-        final_price = S * math.exp((r - q) * T)
-        option_value = _intrinsic_value(opt, final_price, K)
+        u = math.exp(mu * dt)
+        d = u
+        p = 0.5
 
-        values = [option_value] * (steps + 1)
+    elif method == "crr":
+        u = math.exp(sigma * math.sqrt(dt))
+        d = 1 / u
+        p = (math.exp(mu * dt) - d) / (u - d)
 
-        for step in range(steps - 1, -1, -1):
-            value = discount * values[0]
+    elif method == "jarrow_rudd":
+        u = math.exp(drift + sigma * math.sqrt(dt))
+        d = math.exp(drift - sigma * math.sqrt(dt))
+        p = 0.5
 
-            if american:
-                spot = S * math.exp((r - q) * step * dt)
-                intrinsic = _intrinsic_value(opt, spot, K)
-                value = max(value, intrinsic)
-
-            values = [value] * (step + 1)
-
-        return float(max(values[0], 0.0))
-
-    u = math.exp(sigma * math.sqrt(dt))
-    d = 1 / u
-
-    growth = math.exp((r - q) * dt)
-    p = (growth - d) / (u - d)
+    else:  # Trigeorgis
+        lam = math.sqrt(sigma**2 * dt + drift**2)
+        u = math.exp(lam)
+        d = math.exp(-lam)
+        p = 0.5 + drift / (2 * lam)
 
     if not 0 <= p <= 1:
         raise ValueError(
-            "Invalid probability. Increase steps or adjust the inputs."
+            "Invalid risk-neutral probability. Increase steps."
         )
 
-    values = []
-    for j in range(steps + 1):
-        spot = S * (u ** (steps - j)) * (d ** j)
-        payoff = _intrinsic_value(opt, spot, K)
-        values.append(payoff)
+    j = np.arange(steps + 1)
 
-    for step in range(steps - 1, -1, -1):
-        new_values = []
+    stock_prices = S * (d**j) * (u**(steps - j))
 
-        for j in range(step + 1):
+    if opt == "Call":
+        option_values = np.maximum(stock_prices - K, 0)
+    else:
+        option_values = np.maximum(K - stock_prices, 0)
 
-            value = discount * (
-                p * values[j] + (1 - p) * values[j + 1]
+    for i in range(steps - 1, -1, -1):
+
+        continuation = discount * (
+            p * option_values[:-1]
+            + (1 - p) * option_values[1:]
+        )
+
+        if american:
+            j = np.arange(i + 1)
+
+            stock_prices = S * (d**j) * (u**(i - j))
+
+            if opt == "Call":
+                exercise_value = np.maximum(stock_prices - K, 0)
+            else:
+                exercise_value = np.maximum(K - stock_prices, 0)
+
+            option_values = np.maximum(
+                continuation,
+                exercise_value
             )
 
-            if american:
-                spot = S * (u ** (step - j)) * (d ** j)
-                intrinsic = _intrinsic_value(opt, spot, K)
-                value = max(value, intrinsic)
+        else:
+            option_values = continuation
 
-            new_values.append(value)
-
-        values = new_values
-
-    return float(max(values[0], 0.0))
+    return float(max(option_values[0], 0))
